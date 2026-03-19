@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TimeTracker">
+<meta name="theme-color" content="#0a0a0f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>TimeTracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Fraunces:ital,wght@0,200;0,400;0,700;1,200;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f; --surface: #13131a; --surface2: #1c1c27;
+    --border: #2a2a3a; --text: #e8e6f0; --muted: #6b6880; --accent: #c8b8ff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+  header { position: sticky; top: 0; z-index: 100; background: var(--bg); border-bottom: 1px solid var(--border); padding: 12px 16px 10px; }
+  .header-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  h1 { font-family: 'Fraunces', serif; font-weight: 200; font-size: 22px; letter-spacing: -0.5px; flex: 1; }
+  h1 em { font-style: italic; color: var(--accent); }
+  .week-nav { display: flex; align-items: center; gap: 8px; }
+  .week-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; min-width: 44px; text-align: center; }
+  .nav-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; }
+  .nav-btn:active { background: var(--surface2); }
+
+  .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex-shrink: 0; padding: 5px 14px; border-radius: 20px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.5px; cursor: pointer; border: 1px solid var(--border); background: transparent; color: var(--muted); transition: all 0.15s; }
+  .tab.active { background: var(--surface2); color: var(--text); border-color: var(--accent); }
+
+  main { padding: 12px 16px 100px; }
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* WEEK VIEW */
+  .day-row { margin-bottom: 10px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .day-row-header { display: flex; align-items: center; gap: 8px; padding: 8px 10px 7px; background: var(--surface); cursor: pointer; user-select: none; }
+  .day-row-header:active { background: var(--surface2); }
+  .day-name { font-size: 12px; font-weight: 500; color: var(--text); text-transform: uppercase; letter-spacing: 1px; width: 28px; flex-shrink: 0; }
+  .day-date { font-size: 10px; color: var(--muted); flex: 1; }
+  .day-today-badge { font-size: 9px; background: var(--accent); color: var(--bg); padding: 2px 6px; border-radius: 10px; }
+  .day-hours { font-size: 10px; color: var(--muted); }
+  .day-arrow { font-size: 13px; color: var(--muted); }
+  .time-blocks { display: flex; height: 20px; gap: 1px; background: var(--border); }
+  .time-block { flex: 1; cursor: pointer; min-width: 0; transition: filter 0.1s; }
+  .time-block:active { filter: brightness(1.6); }
+
+  /* DAY VIEW */
+  .back-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); cursor: pointer; margin-bottom: 10px; padding: 4px 0; }
+  .back-btn:active { color: var(--text); }
+  .day-nav { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .day-nav-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); width: 32px; height: 32px; border-radius: 6px; cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .day-nav-btn:active { background: var(--surface2); }
+  .day-nav-label { flex: 1; text-align: center; font-family: 'Fraunces', serif; font-style: italic; font-weight: 200; font-size: 17px; color: var(--accent); }
+  .hour-group { margin-bottom: 3px; }
+  .hour-label { font-size: 10px; color: var(--muted); margin-bottom: 2px; padding-left: 2px; }
+  .slots-row { display: flex; gap: 2px; }
+  .slot { flex: 1; height: 46px; border-radius: 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--border); transition: all 0.12s; position: relative; gap: 2px; }
+  .slot:active { transform: scale(0.94); }
+  .slot .slot-icon { font-size: 18px; line-height: 1; }
+  .slot .slot-time { font-size: 8px; color: rgba(255,255,255,0.3); }
+
+  /* LEGEND */
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 10px; color: var(--muted); padding: 3px 7px; border-radius: 4px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ANALYSE */
+  .total-card { text-align: center; padding: 20px 16px; background: var(--surface); border-radius: 10px; margin-bottom: 16px; }
+  .total-num { font-family: 'Fraunces', serif; font-size: 48px; font-weight: 200; color: var(--accent); line-height: 1; }
+  .total-label { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .stat-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 200; font-size: 18px; color: var(--accent); margin-bottom: 12px; }
+  .bar-list { display: flex; flex-direction: column; gap: 9px; }
+  .bar-item { display: flex; align-items: center; gap: 8px; }
+  .bar-name { font-size: 10px; color: var(--muted); width: 105px; flex-shrink: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { flex: 1; height: 14px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 3px; width: 0%; transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  .bar-val { font-size: 10px; color: var(--text); width: 38px; text-align: right; flex-shrink: 0; }
+
+  /* EXPORT */
+  .export-section { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--border); }
+  .export-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 200; font-size: 18px; color: var(--accent); margin-bottom: 10px; }
+  .export-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .export-btn { flex: 1; padding: 11px 8px; background: var(--surface2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer; letter-spacing: 0.3px; transition: all 0.15s; }
+  .export-btn:active { background: var(--border); transform: scale(0.97); }
+  .export-note { font-size: 10px; color: var(--muted); }
+
+  /* PICKER */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 190; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .overlay.active { opacity: 1; pointer-events: all; }
+  .cat-picker { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 16px 32px; z-index: 200; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); border-radius: 16px 16px 0 0; }
+  .cat-picker.open { transform: translateY(0); }
+  .picker-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 12px; }
+  .picker-title { font-family: 'Fraunces', serif; font-weight: 200; font-size: 14px; color: var(--muted); margin-bottom: 12px; text-align: center; }
+  .cat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .cat-btn { padding: 10px 6px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface2); color: var(--text); font-family: 'DM Mono', monospace; font-size: 10px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px; transition: all 0.12s; }
+  .cat-btn:active { transform: scale(0.94); }
+  .cat-btn .cat-icon { font-size: 20px; }
+  .cat-clear { grid-column: 1 / -1; background: transparent; color: var(--muted); padding: 9px; font-size: 11px; }
+
+  /* SETTINGS VIEW */
+  .settings-section { margin-bottom: 24px; }
+  .settings-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 200; font-size: 18px; color: var(--accent); margin-bottom: 12px; }
+  .cat-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .cat-list-item { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .cat-list-color { width: 24px; height: 24px; border-radius: 5px; flex-shrink: 0; cursor: pointer; border: 2px solid transparent; }
+  .cat-list-icon { font-size: 18px; cursor: pointer; flex-shrink: 0; }
+  .cat-list-name { flex: 1; background: transparent; border: none; color: var(--text); font-family: 'DM Mono', monospace; font-size: 12px; outline: none; min-width: 0; }
+  .cat-list-name::placeholder { color: var(--muted); }
+  .cat-list-delete { background: none; border: none; color: var(--muted); font-size: 18px; cursor: pointer; padding: 0 4px; flex-shrink: 0; line-height: 1; }
+  .cat-list-delete:active { color: #ff6b6b; }
+  .cat-list-drag { color: var(--muted); font-size: 14px; cursor: grab; flex-shrink: 0; }
+  .add-cat-btn { width: 100%; padding: 10px; background: transparent; border: 1px dashed var(--border); border-radius: 8px; color: var(--muted); font-family: 'DM Mono', monospace; font-size: 11px; cursor: pointer; transition: all 0.15s; }
+  .add-cat-btn:active { background: var(--surface); }
+  .save-cats-btn { width: 100%; padding: 12px; background: var(--accent); border: none; border-radius: 8px; color: var(--bg); font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; cursor: pointer; margin-top: 8px; transition: all 0.15s; }
+  .save-cats-btn:active { transform: scale(0.97); }
+  .settings-note { font-size: 10px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
+
+  /* Emoji picker panel */
+  .emoji-panel { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 16px 32px; z-index: 300; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); border-radius: 16px 16px 0 0; max-height: 55vh; overflow-y: auto; }
+  .emoji-panel.open { transform: translateY(0); }
+  .emoji-panel-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 12px; }
+  .emoji-panel-title { font-size: 11px; color: var(--muted); margin-bottom: 10px; text-align: center; letter-spacing: 0.5px; }
+  .emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .emoji-opt { font-size: 22px; padding: 6px 0; text-align: center; cursor: pointer; border-radius: 6px; transition: background 0.1s; }
+  .emoji-opt:active { background: var(--surface2); }
+
+  /* Color picker panel */
+  .color-panel { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); padding: 12px 16px 32px; z-index: 300; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1); border-radius: 16px 16px 0 0; }
+  .color-panel.open { transform: translateY(0); }
+  .color-panel-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 0 auto 12px; }
+  .color-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 12px; }
+  .color-opt { width: 100%; aspect-ratio: 1; border-radius: 8px; cursor: pointer; border: 2px solid transparent; transition: all 0.15s; }
+  .color-opt:active { transform: scale(0.9); }
+  .color-custom-row { display: flex; align-items: center; gap: 10px; }
+  .color-custom-label { font-size: 10px; color: var(--muted); flex-shrink: 0; }
+  .color-custom-input { width: 44px; height: 44px; border: none; border-radius: 8px; cursor: pointer; background: none; padding: 0; }
+
+  /* INFO VIEW */
+  .info-hero { text-align: center; padding: 24px 0 20px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .info-hero-title { font-family: 'Fraunces', serif; font-weight: 200; font-size: 32px; letter-spacing: -1px; margin-bottom: 6px; }
+  .info-hero-title em { font-style: italic; color: var(--accent); }
+  .info-hero-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
+  .info-block { margin-bottom: 20px; }
+  .info-block-title { font-family: 'Fraunces', serif; font-style: italic; font-weight: 200; font-size: 16px; color: var(--accent); margin-bottom: 8px; }
+  .info-block p { font-size: 12px; color: var(--muted); line-height: 1.7; margin-bottom: 8px; }
+  .info-block p strong { color: var(--text); }
+  .info-steps { display: flex; flex-direction: column; gap: 8px; }
+  .info-step { display: flex; gap: 10px; align-items: flex-start; }
+  .info-step-num { width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+  .info-step-text { font-size: 12px; color: var(--muted); line-height: 1.6; flex: 1; }
+  .info-step-text strong { color: var(--text); }
+  .info-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+  .info-start-btn { width: 100%; padding: 13px; background: var(--accent); border: none; border-radius: 10px; color: var(--bg); font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; cursor: pointer; margin-top: 8px; letter-spacing: 0.5px; }
+  .info-start-btn:active { transform: scale(0.97); }
+
+  .today-btn { position: fixed; bottom: 20px; right: 16px; background: var(--accent); color: var(--bg); border: none; border-radius: 20px; padding: 9px 16px; font-family: 'DM Mono', monospace; font-size: 11px; font-weight: 500; cursor: pointer; z-index: 150; letter-spacing: 0.5px; box-shadow: 0 4px 20px rgba(200,184,255,0.3); }
+  .today-btn:active { transform: scale(0.95); }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <h1>time<em>tracker</em></h1>
+    <div class="week-nav">
+      <button class="nav-btn" id="prevWeek">‹</button>
+      <span class="week-label" id="weekLabel">wk —</span>
+      <button class="nav-btn" id="nextWeek">›</button>
+    </div>
+  </div>
+  <div class="tabs">
+    <button class="tab active" data-view="week">week</button>
+    <button class="tab" data-view="day">day</button>
+    <button class="tab" data-view="analyse">stats</button>
+    <button class="tab" data-view="settings">⚙ categories</button>
+    <button class="tab" data-view="info">info</button>
+  </div>
+</header>
+
+<main>
+  <!-- WEEK VIEW -->
+  <div class="view active" id="weekView">
+    <div id="weekRows"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <!-- DAY VIEW -->
+  <div class="view" id="dayView">
+    <div class="back-btn" id="backBtn">← week</div>
+    <div class="day-nav">
+      <button class="day-nav-btn" id="prevDay">‹</button>
+      <div class="day-nav-label" id="dayNavLabel"></div>
+      <button class="day-nav-btn" id="nextDay">›</button>
+    </div>
+    <div id="dayTimeline"></div>
+  </div>
+
+  <!-- ANALYSE VIEW -->
+  <div class="view" id="analyseView">
+    <div class="total-card">
+      <div class="total-num" id="totalHours">0</div>
+      <div class="total-label">hours tracked this week</div>
+    </div>
+    <div class="stat-title">breakdown</div>
+    <div class="bar-list" id="barList"></div>
+    <div class="export-section">
+      <div class="export-title">export</div>
+      <div class="export-row">
+        <button class="export-btn" id="exportWeek">↓ this week</button>
+        <button class="export-btn" id="exportAll">↓ all data</button>
+      </div>
+      <div class="export-note">CSV — open in Excel or Numbers</div>
+    </div>
+  </div>
+
+  <!-- SETTINGS VIEW -->
+  <div class="view" id="settingsView">
+    <div class="settings-section">
+      <div class="settings-title">your categories</div>
+      <div class="cat-list" id="catList"></div>
+      <button class="add-cat-btn" id="addCatBtn">+ add category</button>
+      <button class="save-cats-btn" id="saveCatsBtn">save categories</button>
+      <div class="settings-note">
+        Tap the emoji to change it. Tap the color block to pick a color. Names are editable directly.<br><br>
+        ⚠ Changing a category name or removing it will not affect already tracked data — old entries will simply show as unknown until re-assigned.
+      </div>
+    </div>
+  </div>
+
+  <!-- INFO VIEW -->
+  <div class="view" id="infoView">
+    <div class="info-hero">
+      <div class="info-hero-title">time<em>tracker</em></div>
+      <div class="info-hero-sub">track your time · half hour by half hour</div>
+    </div>
+
+    <div class="info-block">
+      <div class="info-block-title">what is this?</div>
+      <p>TimeTracker is a simple, private tool to track how you spend your time throughout the week — in 30-minute blocks.</p>
+      <p>No account needed. No data leaves your phone. Everything is stored locally on your device.</p>
+    </div>
+
+    <hr class="info-divider">
+
+    <div class="info-block">
+      <div class="info-block-title">how to use it</div>
+      <div class="info-steps">
+        <div class="info-step">
+          <div class="info-step-num">1</div>
+          <div class="info-step-text"><strong>Set up your categories</strong> — go to ⚙ Categories and define what matters to you. You can choose your own names, colors and icons.</div>
+        </div>
+        <div class="info-step">
+          <div class="info-step-num">2</div>
+          <div class="info-step-text"><strong>Track your day</strong> — tap any half-hour block in the Day view to assign a category. The Week view gives you a visual overview.</div>
+        </div>
+        <div class="info-step">
+          <div class="info-step-num">3</div>
+          <div class="info-step-text"><strong>Review your week</strong> — the Stats tab shows how many hours you spent per category. Use the week arrows to browse previous weeks.</div>
+        </div>
+        <div class="info-step">
+          <div class="info-step-num">4</div>
+          <div class="info-step-text"><strong>Export your data</strong> — download a CSV from the Stats tab for deeper analysis in Excel or Numbers.</div>
+        </div>
+      </div>
+    </div>
+
+    <hr class="info-divider">
+
+    <div class="info-block">
+      <div class="info-block-title">tips</div>
+      <p>Fill in your blocks <strong>at the end of each day</strong> while the day is still fresh — it only takes a few minutes.</p>
+      <p>Use the <strong>→ today</strong> button to jump directly to the current day.</p>
+      <p>Install this app on your home screen for the best experience — tap Share → Add to Home Screen in your browser.</p>
+    </div>
+
+    <button class="info-start-btn" id="infoStartBtn">→ start tracking</button>
+  </div>
+</main>
+
+<!-- Category Picker -->
+<div class="overlay" id="overlay"></div>
+<div class="cat-picker" id="catPicker">
+  <div class="picker-handle"></div>
+  <div class="picker-title" id="pickerTitle">choose category</div>
+  <div class="cat-grid" id="catGrid"></div>
+</div>
+
+<!-- Emoji Picker -->
+<div class="overlay" id="emojiOverlay"></div>
+<div class="emoji-panel" id="emojiPanel">
+  <div class="emoji-panel-handle"></div>
+  <div class="emoji-panel-title">choose icon</div>
+  <div class="emoji-grid" id="emojiGrid"></div>
+</div>
+
+<!-- Color Picker -->
+<div class="overlay" id="colorOverlay"></div>
+<div class="color-panel" id="colorPanel">
+  <div class="color-panel-handle"></div>
+  <div class="color-grid" id="colorGrid"></div>
+  <div class="color-custom-row">
+    <span class="color-custom-label">custom:</span>
+    <input type="color" class="color-custom-input" id="colorCustom">
+  </div>
+</div>
+
+<button class="today-btn" id="todayBtn">→ today</button>
+
+<script>
+// ---- DEFAULT CATEGORIES ----
+const DEFAULT_CATS = [
+  { id: 'sleeping',  label: 'Sleeping',  icon: '🌙', color: '#4a6fa5' },
+  { id: 'routine',   label: 'Routine',   icon: '🚿', color: '#7a8fa0' },
+  { id: 'work',      label: 'Work',      icon: '💼', color: '#5b8a6f' },
+  { id: 'travel',    label: 'Travel',    icon: '🚂', color: '#8a7a5b' },
+  { id: 'hobby',     label: 'Hobby',     icon: '🎨', color: '#c17a5b' },
+  { id: 'project',   label: 'Project',   icon: '📝', color: '#9b5bc1' },
+  { id: 'active',    label: 'Active',    icon: '🏃', color: '#5bc17a' },
+  { id: 'social',    label: 'Social',    icon: '👥', color: '#c15b8a' },
+  { id: 'reading',   label: 'Reading',   icon: '📖', color: '#8a5bc1' },
+  { id: 'screens',   label: 'Screens',   icon: '📺', color: '#5b9ac1' },
+];
+
+const EMOJI_OPTIONS = [
+  '🌙','🚿','💼','🚂','🎨','📝','🏃','👥','📖','📺',
+  '😴','🍳','☕','🏠','🌿','💻','📱','🎵','🎮','🏋️',
+  '🚴','🧘','🌍','✈️','🚗','🛒','🍽️','🧹','💊','🏥',
+  '📚','✏️','🎓','💡','🔧','🎯','💰','📊','🤝','❤️',
+  '🌸','⭐','🔥','💎','🎁','🏆','🎭','🎬','🎤','📷',
+];
+
+const PRESET_COLORS = [
+  '#4a6fa5','#5b8a6f','#c17a5b','#9b5bc1','#5bc17a','#c15b8a',
+  '#5b9ac1','#8a7a5b','#7a8fa0','#8a5bc1','#a0a060','#c15b5b',
+  '#5bc1b8','#c1a05b','#6b5bc1','#5b8ac1','#a05bc1','#5bc16b',
+];
+
+const DAYS_SHORT = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DAYS_LONG  = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+
+// ---- STATE ----
+let CATS = loadCats();
+let weekOffset = 0, dayIdx = 0, view = 'week', pending = null;
+let savedScrollTop = null;
+let editingEmojiIdx = null, editingColorIdx = null;
+
+// ---- PERSISTENCE ----
+function loadCats() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('tt_cats'));
+    if (saved && saved.length > 0) return saved;
+  } catch(e) {}
+  return DEFAULT_CATS.map(c => ({...c}));
+}
+
+function saveCats(cats) {
+  localStorage.setItem('tt_cats', JSON.stringify(cats));
+  CATS = cats;
+}
+
+function dayKey(i, off = weekOffset) {
+  const d = new Date(), dow = d.getDay() || 7;
+  d.setDate(d.getDate() - dow + 1 + i + off * 7);
+  return d.toISOString().slice(0,10);
+}
+
+function weekNum(key) {
+  const d = new Date(key + 'T12:00:00');
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  t.setUTCDate(t.getUTCDate() + 4 - (t.getUTCDay()||7));
+  return Math.ceil((((t - new Date(Date.UTC(t.getUTCFullYear(),0,1)))/86400000)+1)/7);
+}
+
+function load(key) {
+  try { return JSON.parse(localStorage.getItem('tt_'+key)) || new Array(48).fill(null); }
+  catch { return new Array(48).fill(null); }
+}
+
+function save(key, s) { localStorage.setItem('tt_'+key, JSON.stringify(s)); }
+function cat(id) { return CATS.find(c => c.id === id); }
+
+// ---- WEEK VIEW ----
+function renderWeek() {
+  const today = new Date().toISOString().slice(0,10);
+  const cont = document.getElementById('weekRows');
+  cont.innerHTML = '';
+
+  DAYS_SHORT.forEach((d, i) => {
+    const key = dayKey(i);
+    const slots = load(key);
+    const filled = slots.filter(Boolean).length;
+    const isToday = key === today;
+
+    const row = document.createElement('div');
+    row.className = 'day-row';
+
+    const hdr = document.createElement('div');
+    hdr.className = 'day-row-header';
+    hdr.innerHTML = `
+      <span class="day-name">${d}</span>
+      <span class="day-date">${key.slice(5).replace('-','/')}</span>
+      ${isToday ? '<span class="day-today-badge">today</span>' : ''}
+      <span class="day-hours">${filled > 0 ? (filled*0.5).toFixed(1)+'h' : ''}</span>
+      <span class="day-arrow">›</span>
+    `;
+    hdr.addEventListener('click', () => { dayIdx = i; switchView('day'); });
+    row.appendChild(hdr);
+
+    const bar = document.createElement('div');
+    bar.className = 'time-blocks';
+    slots.forEach((c, si) => {
+      const b = document.createElement('div');
+      b.className = 'time-block';
+      b.style.background = c ? (cat(c)?.color || '#555') : '#1c1c27';
+      b.addEventListener('click', e => { e.stopPropagation(); dayIdx = i; switchView('day', si); });
+      bar.appendChild(b);
+    });
+    row.appendChild(bar);
+    cont.appendChild(row);
+  });
+
+  document.getElementById('weekLabel').textContent = 'wk ' + String(weekNum(dayKey(0))).padStart(2,'0');
+  renderLegend();
+}
+
+function renderLegend() {
+  const l = document.getElementById('legend');
+  l.innerHTML = '';
+  CATS.forEach(c => {
+    const item = document.createElement('div');
+    item.className = 'legend-item';
+    item.innerHTML = `<div class="legend-dot" style="background:${c.color}"></div>${c.label}`;
+    l.appendChild(item);
+  });
+}
+
+// ---- DAY VIEW ----
+function renderDay(scrollTo = null) {
+  const key = dayKey(dayIdx);
+  const slots = load(key);
+  const today = new Date().toISOString().slice(0,10);
+
+  document.getElementById('dayNavLabel').textContent =
+    DAYS_LONG[dayIdx] + ' ' + key.slice(5).replace('-','/') + (key === today ? ' · today' : '');
+  document.querySelector('[data-view="day"]').textContent = DAYS_SHORT[dayIdx].toLowerCase();
+
+  const tl = document.getElementById('dayTimeline');
+  const preserveScroll = scrollTo === null && savedScrollTop !== null;
+  const scrollY = preserveScroll ? savedScrollTop : null;
+  tl.innerHTML = '';
+
+  for (let h = 0; h < 24; h++) {
+    const grp = document.createElement('div');
+    grp.className = 'hour-group';
+    grp.id = 'h' + h;
+
+    const lbl = document.createElement('div');
+    lbl.className = 'hour-label';
+    lbl.textContent = String(h).padStart(2,'0') + ':00';
+    grp.appendChild(lbl);
+
+    const row = document.createElement('div');
+    row.className = 'slots-row';
+
+    [0,1].forEach(half => {
+      const si = h*2+half;
+      const c = slots[si] ? cat(slots[si]) : null;
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      slot.id = 's'+si;
+      slot.style.background = c ? c.color+'44' : 'var(--surface)';
+      slot.style.borderColor = c ? c.color+'99' : 'var(--border)';
+      if (c) { const ic = document.createElement('div'); ic.className = 'slot-icon'; ic.textContent = c.icon; slot.appendChild(ic); }
+      const tl2 = document.createElement('div');
+      tl2.className = 'slot-time';
+      tl2.textContent = String(h).padStart(2,'0')+':'+(half===0?'00':'30');
+      slot.appendChild(tl2);
+      slot.addEventListener('click', () => { savedScrollTop = mainEl.scrollTop; openPicker(key, si); });
+      row.appendChild(slot);
+    });
+
+    grp.appendChild(row);
+    tl.appendChild(grp);
+  }
+
+  setTimeout(() => {
+    if (scrollY !== null) {
+      mainEl.scrollTop = scrollY;
+    } else if (scrollTo !== null) {
+      document.getElementById('s'+scrollTo)?.scrollIntoView({behavior:'smooth', block:'center'});
+    } else {
+      const lastFilled = [...slots].reverse().findIndex(s => s !== null);
+      const lastIdx = lastFilled >= 0 ? 47 - lastFilled : null;
+      if (lastIdx !== null) {
+        document.getElementById('s'+lastIdx)?.scrollIntoView({behavior:'smooth', block:'center'});
+      } else if (key === today) {
+        const h = Math.max(0, new Date().getHours() - 1);
+        document.getElementById('h'+h)?.scrollIntoView({behavior:'smooth', block:'start'});
+      }
+      savedScrollTop = null;
+    }
+  }, 60);
+}
+
+// ---- PICKER ----
+function openPicker(key, si) {
+  pending = { key, si };
+  const h = Math.floor(si/2), m = si%2===0?'00':'30';
+  document.getElementById('pickerTitle').textContent =
+    DAYS_LONG[dayIdx] + ' · ' + String(h).padStart(2,'0') + ':' + m;
+
+  const current = load(key)[si];
+  const grid = document.getElementById('catGrid');
+  grid.innerHTML = '';
+
+  CATS.forEach(c => {
+    const btn = document.createElement('button');
+    btn.className = 'cat-btn';
+    btn.style.borderColor = c.color + (current===c.id ? 'ee' : '44');
+    btn.style.background = current===c.id ? c.color+'33' : 'var(--surface2)';
+    btn.innerHTML = `<span class="cat-icon">${c.icon}</span><span>${c.label}</span>`;
+    btn.addEventListener('click', () => assign(c.id));
+    grid.appendChild(btn);
+  });
+
+  const clr = document.createElement('button');
+  clr.className = 'cat-btn cat-clear';
+  clr.textContent = '✕ clear';
+  clr.addEventListener('click', () => assign(null));
+  grid.appendChild(clr);
+
+  document.getElementById('catPicker').classList.add('open');
+  document.getElementById('overlay').classList.add('active');
+}
+
+function assign(catId) {
+  if (!pending) return;
+  const s = load(pending.key);
+  s[pending.si] = catId;
+  save(pending.key, s);
+  closePicker();
+  if (view === 'week') renderWeek();
+  else renderDay();
+}
+
+function closePicker() {
+  document.getElementById('catPicker').classList.remove('open');
+  document.getElementById('overlay').classList.remove('active');
+  pending = null;
+}
+
+// ---- ANALYSE ----
+function renderAnalyse() {
+  const totals = Object.fromEntries(CATS.map(c => [c.id, 0]));
+  let total = 0;
+  for (let i = 0; i < 7; i++) {
+    load(dayKey(i)).forEach(c => { if (c && totals[c]!==undefined) { totals[c]++; total++; } });
+  }
+  document.getElementById('totalHours').textContent = (total*0.5).toFixed(1);
+
+  const sorted = CATS.map(c => ({...c, n: totals[c.id]})).filter(c => c.n>0).sort((a,b)=>b.n-a.n);
+  const mx = sorted[0]?.n || 1;
+  const list = document.getElementById('barList');
+  list.innerHTML = '';
+  sorted.forEach(c => {
+    const el = document.createElement('div');
+    el.className = 'bar-item';
+    el.innerHTML = `<div class="bar-name">${c.icon} ${c.label}</div><div class="bar-track"><div class="bar-fill" style="background:${c.color}" data-w="${(c.n/mx*100).toFixed(1)}%"></div></div><div class="bar-val">${(c.n*0.5).toFixed(1)}h</div>`;
+    list.appendChild(el);
+  });
+  requestAnimationFrame(() => {
+    list.querySelectorAll('.bar-fill').forEach(el => { el.style.width = el.dataset.w; });
+  });
+}
+
+// ---- SETTINGS ----
+let editCats = [];
+
+function renderSettings() {
+  editCats = CATS.map(c => ({...c}));
+  buildCatList();
+}
+
+function buildCatList() {
+  const list = document.getElementById('catList');
+  list.innerHTML = '';
+  editCats.forEach((c, i) => {
+    const item = document.createElement('div');
+    item.className = 'cat-list-item';
+    item.innerHTML = `
+      <div class="cat-list-color" style="background:${c.color}" data-idx="${i}" title="Change color"></div>
+      <div class="cat-list-icon" data-idx="${i}" title="Change icon">${c.icon}</div>
+      <input class="cat-list-name" type="text" value="${c.label}" data-idx="${i}" placeholder="Category name" maxlength="20">
+      <button class="cat-list-delete" data-idx="${i}" title="Remove">×</button>
+    `;
+    item.querySelector('.cat-list-color').addEventListener('click', e => openColorPanel(parseInt(e.target.dataset.idx)));
+    item.querySelector('.cat-list-icon').addEventListener('click', e => openEmojiPanel(parseInt(e.target.dataset.idx)));
+    item.querySelector('.cat-list-name').addEventListener('input', e => { editCats[parseInt(e.target.dataset.idx)].label = e.target.value; });
+    item.querySelector('.cat-list-delete').addEventListener('click', e => {
+      editCats.splice(parseInt(e.target.dataset.idx), 1);
+      buildCatList();
+    });
+    list.appendChild(item);
+  });
+}
+
+function openEmojiPanel(idx) {
+  editingEmojiIdx = idx;
+  const grid = document.getElementById('emojiGrid');
+  grid.innerHTML = '';
+  EMOJI_OPTIONS.forEach(em => {
+    const opt = document.createElement('div');
+    opt.className = 'emoji-opt';
+    opt.textContent = em;
+    opt.addEventListener('click', () => {
+      editCats[editingEmojiIdx].icon = em;
+      closeEmojiPanel();
+      buildCatList();
+    });
+    grid.appendChild(opt);
+  });
+  document.getElementById('emojiPanel').classList.add('open');
+  document.getElementById('emojiOverlay').classList.add('active');
+}
+
+function closeEmojiPanel() {
+  document.getElementById('emojiPanel').classList.remove('open');
+  document.getElementById('emojiOverlay').classList.remove('active');
+  editingEmojiIdx = null;
+}
+
+function openColorPanel(idx) {
+  editingColorIdx = idx;
+  const grid = document.getElementById('colorGrid');
+  grid.innerHTML = '';
+  PRESET_COLORS.forEach(col => {
+    const opt = document.createElement('div');
+    opt.className = 'color-opt';
+    opt.style.background = col;
+    opt.style.borderColor = editCats[idx].color === col ? '#fff' : 'transparent';
+    opt.addEventListener('click', () => {
+      editCats[editingColorIdx].color = col;
+      closeColorPanel();
+      buildCatList();
+    });
+    grid.appendChild(opt);
+  });
+  document.getElementById('colorCustom').value = editCats[idx].color;
+  document.getElementById('colorPanel').classList.add('open');
+  document.getElementById('colorOverlay').classList.add('active');
+}
+
+function closeColorPanel() {
+  document.getElementById('colorPanel').classList.remove('open');
+  document.getElementById('colorOverlay').classList.remove('active');
+  editingColorIdx = null;
+}
+
+document.getElementById('colorCustom').addEventListener('input', e => {
+  if (editingColorIdx !== null) {
+    editCats[editingColorIdx].color = e.target.value;
+  }
+});
+
+// ---- EXPORT ----
+function exportCSV(allData) {
+  const rows = ['date,day,time,category_id,category'];
+  const keys = allData
+    ? Object.keys(localStorage).filter(k => k.startsWith('tt_') && k !== 'tt_cats').map(k => k.replace('tt_','')).sort()
+    : Array.from({length:7}, (_,i) => dayKey(i));
+
+  keys.forEach(key => {
+    const slots = load(key);
+    const d = new Date(key + 'T12:00:00');
+    const dayName = DAYS_LONG[(d.getDay()+6)%7];
+    slots.forEach((c, si) => {
+      if (!c) return;
+      const h = Math.floor(si/2), m = si%2===0?'00':'30';
+      const time = String(h).padStart(2,'0')+':'+m;
+      const info = cat(c);
+      rows.push(`${key},${dayName},${time},${c},${info?.label||c}`);
+    });
+  });
+
+  const blob = new Blob([rows.join('\n')], {type:'text/csv;charset=utf-8;'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const wk = weekNum(dayKey(0));
+  a.href = url;
+  a.download = allData ? 'timetracker-all-data.csv' : `timetracker-week-${wk}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---- SWITCH VIEW ----
+function switchView(v, scrollTo = null) {
+  view = v;
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+  const map = { week:'weekView', day:'dayView', analyse:'analyseView', settings:'settingsView', info:'infoView' };
+  document.getElementById(map[v]).classList.add('active');
+  document.querySelector(`[data-view="${v}"]`).classList.add('active');
+  if (v==='week') renderWeek();
+  else if (v==='day') renderDay(scrollTo);
+  else if (v==='analyse') renderAnalyse();
+  else if (v==='settings') renderSettings();
+}
+
+// ---- EVENTS ----
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchView(t.dataset.view)));
+document.getElementById('prevWeek').addEventListener('click', () => { weekOffset--; view==='week'?renderWeek():view==='day'?renderDay():view==='analyse'?renderAnalyse():null; });
+document.getElementById('nextWeek').addEventListener('click', () => { weekOffset++; view==='week'?renderWeek():view==='day'?renderDay():view==='analyse'?renderAnalyse():null; });
+document.getElementById('prevDay').addEventListener('click', () => { dayIdx=(dayIdx-1+7)%7; savedScrollTop=null; renderDay(); });
+document.getElementById('nextDay').addEventListener('click', () => { dayIdx=(dayIdx+1)%7; savedScrollTop=null; renderDay(); });
+document.getElementById('backBtn').addEventListener('click', () => switchView('week'));
+document.getElementById('todayBtn').addEventListener('click', () => { weekOffset=0; dayIdx=(new Date().getDay()+6)%7; switchView('day'); });
+document.getElementById('overlay').addEventListener('click', closePicker);
+document.getElementById('emojiOverlay').addEventListener('click', closeEmojiPanel);
+document.getElementById('colorOverlay').addEventListener('click', closeColorPanel);
+document.getElementById('exportWeek').addEventListener('click', () => exportCSV(false));
+document.getElementById('exportAll').addEventListener('click', () => exportCSV(true));
+document.getElementById('infoStartBtn').addEventListener('click', () => switchView('week'));
+
+document.getElementById('addCatBtn').addEventListener('click', () => {
+  const colors = PRESET_COLORS;
+  const newCat = {
+    id: 'cat_' + Date.now(),
+    label: 'New category',
+    icon: '⭐',
+    color: colors[editCats.length % colors.length]
+  };
+  editCats.push(newCat);
+  buildCatList();
+});
+
+document.getElementById('saveCatsBtn').addEventListener('click', () => {
+  const cleaned = editCats.filter(c => c.label.trim() !== '').map(c => ({...c, label: c.label.trim()}));
+  if (cleaned.length === 0) { alert('Add at least one category.'); return; }
+  saveCats(cleaned);
+  switchView('week');
+});
+
+// ---- INIT ----
+const mainEl = document.querySelector('main');
+// Show info on first launch
+if (!localStorage.getItem('tt_launched')) {
+  localStorage.setItem('tt_launched', '1');
+  switchView('info');
+} else {
+  renderWeek();
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
